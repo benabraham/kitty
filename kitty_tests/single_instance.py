@@ -94,3 +94,36 @@ class TestSingleInstance(BaseTest):
                 path = Path(server.getsockname())
                 self.assertTrue(path.is_socket())
                 self.assertTrue(path.with_suffix('.lock').is_file())
+
+    def test_single_instance_activation_token(self):
+        # On Wayland, a single new OS Window gets the activation token when it is
+        # created, several OS Windows get it afterwards, by focusing one of them
+        from unittest.mock import Mock, patch
+
+        from kitty.boss import Boss
+
+        self.set_options()
+
+        def single_instance(session_data='', wayland=True):
+            boss = Mock(os_window_death_actions={})
+            boss.add_os_window.side_effect = [1, 2]
+            msg = {
+                'cmd': 'new_instance',
+                'args': ['kitty', '--config', 'NONE', 'sh'],
+                'environ': {'XDG_ACTIVATION_TOKEN': 't'},
+                'cwd': '/',
+                'session_data': session_data,
+            }
+            if session_data:
+                msg.update(session_arg='s', session_path='')
+            with patch('kitty.boss.is_wayland', return_value=wayland), patch('kitty.boss.focus_os_window') as focus, patch('kitty.launch.launch'):
+                Boss.peer_message_received(boss, json.dumps(msg).encode(), 1, False)
+            return [c.kwargs['activation_token'] for c in boss.add_os_window.call_args_list], focus.call_args_list
+
+        self.assertEqual(single_instance(), (['t'], []))
+        tokens, focus_calls = single_instance('launch sh\nnew_os_window\nlaunch sh\nfocus_os_window\n')
+        self.assertEqual(tokens, ['', ''])
+        self.assertEqual([c.args for c in focus_calls], [(2, True, 't')])
+        self.assertEqual(single_instance(wayland=False), ([''], []))
+        # A session with only background processes creates no OS Window
+        self.assertEqual(single_instance('launch --type=background sh\nnew_os_window\nlaunch sh\n'), (['t'], []))

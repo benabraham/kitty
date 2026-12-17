@@ -652,6 +652,7 @@ def create_os_window(
     disallow_override_title: bool = False,
     layer_shell_config: Optional[LayerShellConfig] = None,
     focus_on_show: bool = True,
+    activation_token: str = '',
 ) -> int:
     pass
 

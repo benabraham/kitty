@@ -2501,6 +2501,7 @@ create_os_window(PyObject UNUSED *self, PyObject *args, PyObject *kw) {
     }
     int x = INT_MIN, y = INT_MIN, window_state = WINDOW_NORMAL, disallow_override_title = 0, focus_on_show = 1;
     char *wm_class_class, *wm_class_name;
+    const char *activation_token = "";
     PyObject *title, *optional_window_state = NULL, *load_programs = NULL, *get_window_size, *pre_show_callback, *optional_x = NULL, *optional_y = NULL,
                      *layer_shell_config = NULL;
     static const char *kwlist[] = {
@@ -2516,11 +2517,12 @@ create_os_window(PyObject UNUSED *self, PyObject *args, PyObject *kw) {
         "disallow_override_title",
         "layer_shell_config",
         "focus_on_show",
+        "activation_token",
         NULL};
     if (!PyArg_ParseTupleAndKeywords(
             args,
             kw,
-            "OOUss|OOOOpOp",
+            "OOUss|OOOOpOps",
             (char **)kwlist,
             &get_window_size,
             &pre_show_callback,
@@ -2533,7 +2535,8 @@ create_os_window(PyObject UNUSED *self, PyObject *args, PyObject *kw) {
             &optional_y,
             &disallow_override_title,
             &layer_shell_config,
-            &focus_on_show))
+            &focus_on_show,
+            &activation_token))
         return NULL;
     const char *title_utf8 = PyUnicode_AsUTF8(title);
     if (!title_utf8) return NULL;
@@ -2601,6 +2604,7 @@ create_os_window(PyObject UNUSED *self, PyObject *args, PyObject *kw) {
     glfwWindowHintString(GLFW_WAYLAND_APP_ID, wm_class_class);
     // wm_class_name defaults to wm_class_class when not specified, only set the tag when it was specified
     glfwWindowHintString(GLFW_WAYLAND_WINDOW_TAG, strcmp(wm_class_name, wm_class_class) == 0 ? "" : wm_class_name);
+    glfwWindowHintString(GLFW_WAYLAND_ACTIVATION_TOKEN, activation_token);
 #endif
 
     if (global_state.num_os_windows >= MAX_CHILDREN) {

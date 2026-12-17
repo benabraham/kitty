@@ -400,6 +400,12 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
         if window_state is None and opts.remember_window_size and not (startup_sessions and startup_sessions[0].os_window_size):
             window_state = cached_values.get('window-state') or None
         wstate = parse_os_window_state(window_state) if window_state is not None else None
+        # Compositors use the activation token when a window is first shown, and
+        # consume it, so when the first OS Window is the only one, it gets the
+        # token when it is created
+        activation_token = ''
+        if is_wayland() and not run_app.layer_shell_config and len(startup_sessions) < 2:
+            activation_token = os.environ.pop('XDG_ACTIVATION_TOKEN', '')
 
         with startup_notification_handler(extra_callback=run_app.first_window_callback) as pre_show_callback:
             window_id = create_os_window(
@@ -414,6 +420,7 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
                 layer_shell_config=run_app.layer_shell_config,
                 x=pos_x,
                 y=pos_y,
+                activation_token=activation_token,
             )
         startup_timing('First OS Window created')
         boss = Boss(opts, args, cached_values, global_shortcuts, talk_fd)

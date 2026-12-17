@@ -413,6 +413,10 @@ Detailed list of changes
   sending the notification separately from the notification icon, with the new
   ``N`` key and the :option:`kitty +kitten notify --app-icon` option (:iss:`11132`)
 
+- Wayland: Fix the activation token kitty is launched with arriving only after
+  its OS window is shown, too late for compositors to use it to focus and place
+  the window
+
 
 0.51.1 [2026-11-23]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

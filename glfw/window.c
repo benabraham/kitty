@@ -259,6 +259,7 @@ void
 glfwDefaultWindowHints(void) {
     _GLFW_REQUIRE_INIT();
 
+    free(_glfw.hints.window.wl.activationToken);
     // The default is a focused, visible, resizable window with decorations
     memset(&_glfw.hints.window, 0, sizeof(_glfw.hints.window));
     _glfw.hints.window.resizable = true;
@@ -320,6 +321,11 @@ glfwWindowHintString(int hint, const char *value) {
         case GLFW_X11_INSTANCE_NAME: strncpy(_glfw.hints.window.x11.instanceName, value, sizeof(_glfw.hints.window.x11.instanceName) - 1); return;
         case GLFW_WAYLAND_APP_ID: strncpy(_glfw.hints.window.wl.appId, value, sizeof(_glfw.hints.window.wl.appId) - 1); return;
         case GLFW_WAYLAND_WINDOW_TAG: strncpy(_glfw.hints.window.wl.windowTag, value, sizeof(_glfw.hints.window.wl.windowTag) - 1); return;
+        case GLFW_WAYLAND_ACTIVATION_TOKEN:
+            // Tokens are opaque strings of any length, so they are not truncated
+            free(_glfw.hints.window.wl.activationToken);
+            _glfw.hints.window.wl.activationToken = value[0] ? _glfw_strdup(value) : NULL;
+            return;
     }
 
     _glfwInputError(GLFW_INVALID_ENUM, "Invalid window hint string 0x%08X", hint);

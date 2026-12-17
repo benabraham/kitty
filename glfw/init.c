@@ -92,6 +92,9 @@ terminate(void) {
     _glfw.mappings = NULL;
     _glfw.mappingCount = 0;
 
+    free(_glfw.hints.window.wl.activationToken);
+    _glfw.hints.window.wl.activationToken = NULL;
+
     _glfwTerminateVulkan();
     _glfwPlatformTerminateJoysticks();
     _glfwPlatformTerminate();

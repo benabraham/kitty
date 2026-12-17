@@ -609,6 +609,7 @@ class Boss:
     def startup_first_child(self, os_window_id: int | None, startup_sessions: Iterable[Session] = ()) -> None:
         si = startup_sessions or create_sessions(get_options(), self.args, default_session=get_options().startup_session)
         focused_os_window = wid = 0
+        # Empty when main.py already sent the token with the first OS Window
         token = os.environ.pop('XDG_ACTIVATION_TOKEN', '')
         with Window.set_ignore_focus_changes_for_new_windows():
             for startup_session in si:
@@ -638,6 +639,7 @@ class Boss:
         x: int | None = None,
         y: int | None = None,
         focus_on_show: bool = True,
+        activation_token: str = '',
     ) -> int:
         if os_window_id is None:
             size_data = get_os_window_sizing_data(opts_for_size or get_options(), startup_session)
@@ -660,6 +662,7 @@ class Boss:
                     x=x,
                     y=y,
                     focus_on_show=focus_on_show,
+                    activation_token=activation_token,
                 )
         else:
             wname = self.args.name or self.args.cls or appname
@@ -1225,7 +1228,10 @@ class Boss:
 
             clean_env = process_env(data['environ'])
             focused_os_window = os_window_id = 0
-            for session in create_sessions(opts, args, respect_cwd=True, env_when_no_session=clean_env):
+            sessions = tuple(create_sessions(opts, args, respect_cwd=True, env_when_no_session=clean_env))
+            # A single new OS Window gets the activation token when it is created
+            token_at_creation = activation_token if is_wayland() and sum(s.has_non_background_processes for s in sessions) == 1 else ''
+            for session in sessions:
                 if not session.has_non_background_processes:
                     # background only do not create an OS Window
                     from .launch import LaunchSpec, launch
@@ -1247,6 +1253,7 @@ class Boss:
                     window_state=wstate,
                     x=pos_x,
                     y=pos_y,
+                    activation_token=token_at_creation,
                 )
                 if session.focus_os_window:
                     focused_os_window = os_window_id
@@ -1265,10 +1272,11 @@ class Boss:
                     )
                 if n := data.get('notify_on_os_window_death'):
                     self.os_window_death_actions[os_window_id] = partial(self.notify_on_os_window_death, n)
-            if focused_os_window > 0:
-                focus_os_window(focused_os_window, True, activation_token)
-            elif activation_token and is_wayland() and os_window_id:
-                focus_os_window(os_window_id, True, activation_token)
+            if not token_at_creation:
+                if focused_os_window > 0:
+                    focus_os_window(focused_os_window, True, activation_token)
+                elif activation_token and is_wayland() and os_window_id:
+                    focus_os_window(os_window_id, True, activation_token)
         else:
             log_error('Unknown message received over single instance socket, ignoring')
         return None

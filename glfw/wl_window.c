@@ -1301,7 +1301,7 @@ set_toplevel_properties(_GLFWwindow *window) {
 }
 
 static bool
-create_window_desktop_surface(_GLFWwindow *window) {
+create_window_desktop_surface(_GLFWwindow *window, const char *activation_token) {
     if (is_layer_shell(window)) return create_layer_shell_surface(window);
 
     window->wl.xdg.surface = xdg_wm_base_get_xdg_surface(_glfw.wl.wmBase, window->wl.surface);
@@ -1343,6 +1343,13 @@ create_window_desktop_surface(_GLFWwindow *window) {
             xdg_toplevel_set_maximized(window->wl.xdg.toplevel);
         }
         setXdgDecorations(window);
+    }
+    // Compositors decide focus and placement of a new window when it is
+    // mapped, which can happen right after the initial commit, so the
+    // startup activation token is sent before it
+    if (activation_token && _glfw.wl.xdg_activation_v1) {
+        debug("Sending activation token for window %llu before its initial commit\n", window->id);
+        xdg_activation_v1_activate(_glfw.wl.xdg_activation_v1, activation_token, window->wl.surface);
     }
 
     commit_window_surface(window);
@@ -1548,7 +1555,7 @@ _glfwPlatformCreateWindow(_GLFWwindow *window, const _GLFWwndconfig *wndconfig, 
     if (wndconfig->title) window->wl.title = _glfw_strdup(wndconfig->title);
     if (wndconfig->maximized) window->wl.maximize_on_first_show = true;
     if (wndconfig->visible) {
-        if (!create_window_desktop_surface(window)) return false;
+        if (!create_window_desktop_surface(window, wndconfig->wl.activationToken)) return false;
         window->wl.visible = true;
     } else {
         window->wl.visible = false;
@@ -1822,7 +1829,9 @@ void
 _glfwPlatformShowWindow(_GLFWwindow *window, bool move_to_active_screen UNUSED) {
     if (!window->wl.visible) {
         if (!window->wl.created) {
-            create_window_desktop_surface(window);
+            // A window created hidden may be shown much later, for some other
+            // user action, so it gets no activation token
+            create_window_desktop_surface(window, NULL);
             window->wl.visible = true;
         } else {
             // workaround for kwin layer shell bug: https://bugs.kde.org/show_bug.cgi?id=503121

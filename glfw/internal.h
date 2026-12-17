@@ -288,6 +288,7 @@ struct _GLFWwndconfig {
     } x11;
     struct {
         char appId[256], windowTag[256];
+        char *activationToken;
         uint32_t bgcolor;
     } wl;
 };
